@@ -1,0 +1,6 @@
+allprojects {
+    tasks.register('dumpRuntimeCp') {
+        def cp = configurations.runtimeClasspath
+        doLast { new File(System.getProperty('cpOut')).text = cp.files.join('\n') }
+    }
+}

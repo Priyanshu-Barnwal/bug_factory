@@ -1,0 +1,42 @@
+diff --git a/run_bulk_mac.py b/run_bulk_mac.py
+index a1c836f..8506ec2 100644
+--- a/run_bulk_mac.py
++++ b/run_bulk_mac.py
+@@ -33,6 +33,17 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+ PROFILE = Path.home() / "Library" / "Application Support" / "bqa-bug-tester" / "browser-profile-bulk-chrome"
+ PARK_MINUTES, MAX_CHECKS = 30, 3
+ STOP = BULK / "STOP"
++# PVS Bug Factory overrides (unset = unchanged behaviour): a per-batch hints folder (its _all.md replaces the
++# standing instructions) and extra allowed tools, one per line (the factory's hard-testing command).
++HINTS = Path(os.environ["BQA_HINTS_DIR"]) if os.environ.get("BQA_HINTS_DIR") else BULK / "hints"
++EXTRA_ALLOWED = [t.strip() for t in os.environ.get("BQA_EXTRA_ALLOWED", "").splitlines() if t.strip()]
++
++
++def _ref(p: Path) -> str:
++    try:
++        return str(p.relative_to(ROOT))
++    except ValueError:
++        return str(p)
+ 
+ ALLOWED = [
+     "mcp__playwright__browser_navigate", "mcp__playwright__browser_navigate_back", "mcp__playwright__browser_snapshot",
+@@ -278,14 +289,14 @@ def run(a) -> None:
+             draft = f"runs/_bulk/drafts/{key}.md (approved by the tester)" if item.get("draft") else "none"
+             prompt = (f"Bulk retest {key} on environment {env}. Pack: runs/_bulk/packs/{key}.md. Draft: {draft}. "
+                       "Follow the bulk-mode manual in your system prompt.")
+-        if (BULK / "hints" / f"{key}.md").is_file():
+-            prompt += f" Tester's hint: runs/_bulk/hints/{key}.md (the tester's instruction for this bug; bulk-mode manual, section 1)."
+-        if (BULK / "hints" / "_all.md").is_file():
+-            prompt += " Standing instructions for this batch: runs/_bulk/hints/_all.md (read it first; it never changes the Expected Result)."
++        if (HINTS / f"{key}.md").is_file():
++            prompt += f" Tester's hint: {_ref(HINTS / f'{key}.md')} (the tester's instruction for this bug; bulk-mode manual, section 1)."
++        if (HINTS / "_all.md").is_file():
++            prompt += f" Standing instructions for this batch: {_ref(HINTS / '_all.md')} (read it first; it never changes the Expected Result)."
+         park_draft = draft.replace(" (approved by the tester)", "").replace("none", "")
+         started = time.time()
+         cmd = ["claude", "-p", prompt, "--model", a.model, "--append-system-prompt-file", str(SKILL / "bulk-mode.md"),
+-               "--tools", "Bash,Read,Write,Edit,Glob,Grep", "--allowedTools", *ALLOWED,
++               "--tools", "Bash,Read,Write,Edit,Glob,Grep", "--allowedTools", *ALLOWED, *EXTRA_ALLOWED,
+                "--strict-mcp-config", "--mcp-config", str(mcp), "--output-format", "json", "--no-session-persistence"]
+         if a.max_usd_per_bug:
+             cmd += ["--max-budget-usd", str(a.max_usd_per_bug)]

@@ -1,0 +1,53 @@
+# PV Case Management (PVCM) — product pack, built from the PVCM Bug Factory (pvcm-bug-factory skill):
+# its product_profile.py (knowledge), adf.py (Jira field format) and PR checklist.
+# STATUS planned: this machine has no access to RxLogix/pvintake or RxLogix/pvcm-ng, so repos, base
+# branch and tests are unverified. The PVCM factory owner completes and reviews this pack before use.
+id: pvcm
+name: PV Case Management
+short: PVCM
+color: "#b0562a"
+status: planned
+
+jira:
+  project: PVCM
+  field_format: pvcm          # paragraphs only, "Impact: <Severity> - …", fixed design / DB sentences
+
+repos:
+  backend:
+    key: pvintake
+    repo: pvintake
+    path: ~/projects/pvintake
+    path_env: PVINTAKE_CODEBASE_PATH     # same variable name as the PVCM factory's .env
+    stack: grails-gradle
+    tests: compile_only                  # pvintake's Gradle test task is disabled
+    review_skill: ""                     # diff-checker is PV Signal only
+  frontend:
+    key: pvcm-ng
+    repo: pvcm-ng
+    path: ~/projects/pvcm-ng
+    path_env: PVCM_NG_CODEBASE_PATH
+    stack: angular-karma
+    review_skill: ""                     # ng-pr-review / ng-code are the pvs-ng (PV Signal) skills
+  plugins: []
+
+base_branch: release_7.6                 # to confirm: the PVCM factory reads its base from its .env
+base_branch_env: PVCM_BASE_BRANCH
+
+pr:
+  labels: []
+  reviewers: []
+  assignee: ""
+  checklist: pr_checklist.md             # PVCM checklist, appended verbatim (from the PVCM factory)
+
+prompt:
+  system: prompts/system_prompt.md               # DRAFT, to review with the PVCM factory owner
+  knowledge: knowledge
+  seed_prefix: pvcm_origin_patterns
+  learned_file: pvcm_learned_patterns.md
+  functional_kb: false
+  mt_checklist: false
+
+finalise: {}
+tester: ""
+route_a: false                           # PVCM environments live in the PVCM factory's ~/.pvintake/envs.yml
+nightly: false

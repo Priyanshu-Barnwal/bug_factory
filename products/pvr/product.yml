@@ -1,0 +1,113 @@
+# PV Reports (PVR) — product pack for the Bug Factory engine.
+# Owner: the PVR team reviews this file, system_prompt.md and knowledge/ before live use.
+# Keys marked "[after batch X]" need engine code that is being ported from the PVR build; they are
+# commented out until that code lands, so this pack always matches what the engine can do.
+id: pvr
+name: PV Reports
+short: PVR
+color: "#7a4fb0"
+status: pilot
+
+jira:
+  project: PVR
+  filter_id: 25028
+  # Same workflow and analysis field IDs as PVS (checked on PVR-109888/109889); same layout as PVS-106743.
+  field_format: pvs_team
+  # Label put on every ticket the factory analyses (the engine default is Bug_Factory).
+  label: BUG_FACTORY
+  # Where the bug was SEEN — drives the base branch (see base_from).
+  reported_version_field: customfield_11895
+  # Log-window anchor = latest history change INTO one of these (QA re-test failed):
+  incident_from_statuses: ["Code Rejected", "Review Rejected", "Reopened"]
+  # Empty Environment field: the ticket is NOT analysed; a live run assigns it back to its reporter
+  # with this comment (once — skipped while the reporter still holds it). Dry runs only log it.
+  # Turned off locally (2026-12-03): tickets with no Environment are analysed code-only (Route B)
+  # instead of being assigned back to the reporter.
+  # missing_environment:
+  #   action: assign_reporter
+  #   comment: "Please assign back to reporter as environment field is not populated."
+
+repos:
+  backend:
+    key: pvreports
+    repo: pvreports
+    path: ~/projects/pvreports
+    path_env: PVREPORTS_PATH
+    stack: grails-gradle
+    review_skill: pvr-diff-checker      # products/pvr/skills/pvr-diff-checker (installed into the clone's .claude/skills)
+  # No separate frontend repo: the UI is GSP views + asset-pipeline JavaScript inside pvreports.
+  plugins:
+    # Product dictionary (pvreports 7.6 consumes it as com.rxlogix:pv-dictionary:7.6.0-M5_temp_20261102,
+    # built from branch 7.x-upgrade). 7.1.x tickets: its fixes go to release_7.1.3 / release_7.1.3.3 / … by hand.
+    - key: pv-dictionary
+      repo: pv-dictionary
+      path: ~/projects/pv-dictionary
+      path_env: PVDICT_PATH
+      base: 7.x-upgrade
+      label: "product dictionary — LmProdDic*, ProductDictionaryController, searchViews"
+
+# Fix version 7.6 → release_7.6 (same rule as PVS; release_<version> branches exist on origin).
+# Client lines (DMA…, PVD_…) have no release_<version> branch and fall back to this.
+# Reported Version → release_<v> (nearest parent line if missing) → Fix Version → base_branch.
+base_from: reported_then_fix
+base_branch: release_7.6
+base_branch_env: PVR_BASE_BRANCH
+
+pr:
+  # Confirmed by the PVR team (30-Nov-2026). GitHub skips the PR author in the reviewer list.
+  labels: ["7.6"]
+  reviewers: [RXL-mudasir, RxL-Anurag-Gupta, RxL-Gautam-Gupta, shubhamRx]
+  # The person who raises the PR: "@me" is resolved to the GitHub login `gh` is signed in as.
+  assignee: "@me"
+
+prompt:
+  system: prompts/system_prompt.md          # PVR doctrine; prompts/ticket_chat.md = PVR ticket-chat doctrine
+  knowledge: knowledge
+  seed_prefix: pvr_origin_patterns
+  learned_file: pvr_learned_patterns.md
+  branch_kb: nearest       # pvr_origin_patterns_release_<v>.md: highest v <= the base's version, else the lowest
+  route_a_pvs_extras: false  # Postgres / integrated-alert legs / Quartz scheduler blocks are PVS-only
+  ng_rules: false
+  functional_kb: false     # the BQA functional KB covers PV Signal only
+  mt_checklist: false      # the 7.6 multi-tenant checklist names PV Signal classes
+
+# Models per step (cost): the deep RCA session on Opus; cheaper Sonnet for the rest.
+#  1. Ticket already has a human RCA + Corrective Action + Preventive Actions → Sonnet checks whether
+#     they answer the ticket. Yes = that is the result: no environment evidence, no Opus run.
+#  2. Otherwise the full analysis (Opus). With an environment, the harness still reads the incident
+#     window's errors itself (no model); every further log search / DB query goes to a Sonnet subagent.
+#  3. No environment → Opus on the code only.
+models:
+  rca: opus
+  existing_rca: sonnet
+  evidence: sonnet
+
+# Phase-0 safety for PVR — relax one at a time, with evidence. BF_OPEN_PRS / BF_AGENT_ISOLATE /
+# BF_UNCONFIRMED_BELOW_BAR in the environment override these for one operator.
+safety:
+  open_prs: false              # live runs post the analysis comment only: no branch, push or PR
+  isolate_agent: true          # agent / chat never see the operator's personal Claude memory, plugins, hooks
+  unconfirmed_below_bar: true  # below-bar RCA-only = UNCONFIRMED hypothesis: no RCA fields, no learning
+  confidence_bar: 0.80
+  kb_learning: false           # until the learned KB is reviewed by a person
+  rca_fields: false            # comment only until accuracy is proven
+  post_origin_str: false
+
+finalise:
+  skill: pvr-finalise-ticket   # products/pvr/skills/pvr-finalise-ticket; refused while safety.open_prs is false
+  # A code fix that passes the completion gate (PR out of draft, diff-checker APPROVE, no security flag)
+  # is moved to Ready for Code Review: Open/Code Rejected → Development in Progress (421 / 231) →
+  # Ready for Code Review (141). Only `jira_cli transition --to-review` does it, only along this path,
+  # and never on paths C / D / Invalid. Assignee is never sent. Remove move_path to turn it off.
+  move_path: ["Development in Progress", "Ready for Code Review"]
+  transition_fields:
+    customfield_10613: {value: Development}   # SDLC Phase, sent only when the hop's screen has it
+  # New PVR bugs start with Bug Classification = "Being Reviewed" (a placeholder): finalise replaces it.
+  bug_class_placeholders: ["Being Reviewed"]
+tester: ""                 # the BQA bug tester covers PV Signal only
+# Environment evidence: add the PVR environment under Environments (application URL …/reports/, SSH, log
+# folder /home/ec2-user/Logs, log file patterns, Oracle sources). Shared envs file with the other products.
+route_a: true
+# Scheduler: PVR tickets can be picked. They run under the safety block above: live = analysis comment
+# only (no PR while open_prs is false), and never the RCA fields while rca_fields is false.
+nightly: true

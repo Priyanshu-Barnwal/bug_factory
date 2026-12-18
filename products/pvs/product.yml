@@ -1,0 +1,9 @@
+# PV Signal — the default product. Its settings live in config.py / .env (PVSIGNAL_PATH, PVS_PR_*, …);
+# this file only names it for the product switch. Other products are full packs: see products/pvr/.
+id: pvs
+name: PV Signal
+short: PVS
+color: "#0d6e74"
+status: live
+jira:
+  project: PVS

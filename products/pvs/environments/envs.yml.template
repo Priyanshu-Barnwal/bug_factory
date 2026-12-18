@@ -1,0 +1,63 @@
+# ~/.pvsignal/envs.yml  —  personal PVS environment credentials (Route A evidence).
+# ============================================================================
+# DO NOT COMMIT. Per-user, gitignored. Holds YOUR credentials only.
+#
+# The agent reads a PVS ticket's "environment" field, matches the DNS URL against
+# the `dns_urls` of each entry here, and on a match pulls what it needs:
+#   - postgres.* (operational/config datasource)  — read-only config/flag checks
+#   - oracle.*   (report/mart datasource)          — read-only report-data checks
+#   - ssh.*      (host/user/key_path/log_paths)     — tail/grep logs
+#   - ui_credentials.* for Playwright reproduction with the right role
+#
+# PVS-SPECIFIC CAVEATS the agent is told about:
+#   - SPLIT datasource: operational tables = Postgres; report/mart = Oracle.
+#   - Quartz job errors are INVISIBLE in prod logs (no root appender / org.quartz
+#     logger). "No error in the log" does NOT mean "no bug" for scheduled jobs.
+#
+# SAFETY: DB + SSH are read-only; passwords are never echoed into chat or
+# command lines; no writes to prod-like envs without explicit per-call approval.
+# ============================================================================
+
+environments:
+  - name: <env-short-name>            # <-- CHANGE  e.g. "713-bqa"
+    env_type: <bqa|dev|qa|formal|demo|local>   # <-- CHANGE
+    is_mt: <true|false>               # <-- CHANGE  multitenant?
+    dns_urls:                         # <-- CHANGE  list BOTH hosts for THIS env.
+                                      # Tickets often use the pvs-ng (frontend) URL,
+                                      # so you MUST include the pvsng- host too, or
+                                      # matching fails and the run drops to Route B.
+      - https://pvs-<env>.dv.rxlogix.com          # pvsignal (backend) host
+      - https://pvs-<env>.dv.rxlogix.com/signal/
+      - https://pvsng-<env>.dv.rxlogix.com        # pvs-ng (frontend) host  <-- don't forget
+
+    ssh:
+      host: <server-host-or-ip>       # <-- CHANGE
+      # MULTI-NODE env (several app nodes behind a load balancer): replace `host:` with
+      #   hosts: [<node1-ip>, <node2-ip>]
+      # Every log read (incident, logs, smoke, scheduler) then runs on EACH node and tags its
+      # findings with the node. All nodes must accept the same user + key_path.
+      # If the nodes share the app log folder (EFS, one pvsignal-<container>-<date>.log per node),
+      # also set   shared_logs: true   so the dated files are read once, not once per node.
+      user: <ssh-user>                # <-- CHANGE  e.g. ec2-user / ubuntu
+      key_path: /absolute/path/to/your-key.pem   # <-- CHANGE  (chmod 600 the .pem)
+      containers: [pvs, pvs-angular]  # docker containers to read logs from (read-only)
+
+    postgres:                         # operational / config datasource
+      host: <db-host>                 # <-- CHANGE
+      port: 5432
+      dbname: <db-name>               # <-- CHANGE  e.g. pvs_web_app_db
+      user: <db-user>                 # <-- CHANGE  (a read-only account)
+      password: <db-password>         # <-- CHANGE  (secret — supply your own)
+      schema: public                  # optional
+
+    oracle_sources:                   # report/mart + external safety sources (omit if N/A)
+      pva:   { dsn: <host>:<port>/<service>, user: <db-user>, password: <db-password> }
+      # faers / eudra / vaers / vigibase / jader / spotfire — same shape, add as needed
+
+    ui_credentials:
+      - role: <org-admin|tenant-admin|regular-user>   # <-- CHANGE
+        username: <your-username>     # <-- CHANGE
+        password: <your-password>     # <-- CHANGE  (secret — supply your own)
+        tenant: <tenant-id-or-name>   # <-- CHANGE  (if applicable)
+
+  # ── copy the block above for a second environment, or delete these lines ──

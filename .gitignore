@@ -1,0 +1,24 @@
+# Secrets & per-user env credentials — NEVER commit
+.env
+envs.yml
+*.pem
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Runtime output — transcripts/attachments may contain env/DB details. Never share.
+logs/
+runs/
+
+# Editor
+.idea/
+.vscode/
+
+# Web UI runtime state
+webui/*.db
+
+# Golden baselines hold machine-specific paths: each developer records their own
+products/*/tests/golden/

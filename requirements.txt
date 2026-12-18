@@ -1,0 +1,14 @@
+# Core
+requests>=2.31         # Jira REST (fetch + comment); GitHub via `gh` CLI
+pyyaml>=6.0            # parse ~/.pvsignal/envs.yml
+
+# Env-evidence (Route A) — read-only connectors
+psycopg2-binary>=2.9   # Postgres (operational/config datasource)
+oracledb>=2.0          # Oracle (report/mart datasource)
+paramiko>=3.4          # SSH log tail/grep
+
+# UI reproduction (optional, heavy — install only when Route A UI repro is wired)
+# playwright>=1.44
+
+# NOTE: the coherent-loop engine is the `claude` CLI (v2.x) driven via subprocess,
+# reusing the existing Claude Code license. No Anthropic API key / SDK required.
